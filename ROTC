@@ -1,0 +1,365 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <ctype.h>
+
+// ---------------- DATA STRUCTURES ----------------
+
+typedef struct Cadet {
+    char id[7];
+    char fName[50], mName[50], lName[50], rank[30];
+    char battalion[50];
+    int platoon;
+    char company[20];
+    int presents, absents;
+    char lastLog[50]; 
+    struct Cadet* next;
+} Cadet;
+
+typedef struct Dropped {
+    char id[7];
+    char fullName[150];
+    struct Dropped* next;
+} Dropped;
+
+Cadet* head = NULL;
+Dropped* trashStack = NULL;
+
+// ---------------- UTILS ----------------
+
+void clearBuffer() {
+    while (getchar() != '\n');
+}
+
+int idExists(char* id) {
+    Cadet* temp = head;
+    while (temp) {
+        if (strcmp(temp->id, id) == 0) return 1;
+        temp = temp->next;
+    }
+    return 0;
+}
+
+// ---------------- VALIDATION ----------------
+
+void getValidID(char* id) {
+    char input[100];
+    int isNum, len, i;
+    while(1) {
+        printf("Enter Cadet ID (6 digits): ");
+        scanf(" %[^\n]", input);
+        isNum = 1;
+        len = strlen(input);
+        for(i = 0; i < len; i++) {
+            if(!isdigit(input[i])) isNum = 0;
+        }
+        if(isNum && len == 6) {
+            strcpy(id, input);
+            break;
+        }
+        printf("[INVALID] 6 digits only.\n");
+    }
+}
+
+void getValidBattalion(char* battalion) {
+    int choice;
+    while(1) {
+        printf("\n================ BATTALIONS ================\n");
+        printf("1. TAGAPAGTANGGOL\n2. TAGAPAGLIGTAS\n3. TAGAPAGLINGKOD\n");
+        printf("4. TAGAPAGBANTAY\n5. TAGAPAGKALINGA\n6. TAGAPAGTUPAD\n");
+        printf("===========================================\n");
+        printf("Select Battalion: ");
+        if (scanf("%d", &choice) != 1) {
+            clearBuffer();
+            continue;
+        }
+        switch(choice) {
+            case 1: strcpy(battalion, "TAGAPAGTANGGOL"); return;
+            case 2: strcpy(battalion, "TAGAPAGLIGTAS"); return;
+            case 3: strcpy(battalion, "TAGAPAGLINGKOD"); return;
+            case 4: strcpy(battalion, "TAGAPAGBANTAY"); return;
+            case 5: strcpy(battalion, "TAGAPAGKALINGA"); return;
+            case 6: strcpy(battalion, "TAGAPAGTUPAD"); return;
+            default: printf("[INVALID]\n");
+        }
+    }
+}
+
+int getPlatoon() {
+    int p;
+    do {
+        printf("Platoon (1-4): ");
+        if (scanf("%d", &p) != 1) {
+            clearBuffer();
+            p = -1;
+        }
+        if(p < 1 || p > 4) printf("[INVALID] 1-4 only.\n");
+    } while(p < 1 || p > 4);
+    return p;
+}
+
+void getCompany(char* company) {
+    int c;
+    while(1) {
+        printf("\nCompany: [1] ALPHA [2] BRAVO\nSelect: ");
+        if (scanf("%d", &c) != 1) {
+            clearBuffer();
+            continue;
+        }
+        if(c == 1) { strcpy(company, "ALPHA"); return; }
+        else if(c == 2) { strcpy(company, "BRAVO"); return; }
+        else printf("[INVALID]\n");
+    }
+}
+
+// ---------------- SORT ----------------
+
+void sortRoster() {
+    Cadet *i, *j;
+    if (!head || !head->next) return;
+    for (i = head; i != NULL; i = i->next) {
+        for (j = i->next; j != NULL; j = j->next) {
+            if (strcmp(i->lName, j->lName) > 0) {
+                Cadet temp;
+                Cadet* i_next_orig = i->next;
+                Cadet* j_next_orig = j->next;
+                memcpy(&temp, i, sizeof(Cadet));
+                *i = *j;
+                i->next = i_next_orig;
+                *j = temp;
+                j->next = j_next_orig;
+            }
+        }
+    }
+}
+
+// ---------------- CORE FUNCTIONS ----------------
+
+void registerCadet() {
+    char newID[7];
+    Cadet* n;
+    getValidID(newID);
+    if (idExists(newID)) {
+        printf("[ERROR] Cadet ID %s is already registered!\n", newID);
+        return;
+    }
+    n = (Cadet*)malloc(sizeof(Cadet));
+    strcpy(n->id, newID);
+    printf("First Name: "); scanf(" %[^\n]", n->fName);
+    printf("Middle Name: "); scanf(" %[^\n]", n->mName);
+    printf("Last Name: "); scanf(" %[^\n]", n->lName);
+    strcpy(n->rank, "CDT_PVT");
+    getValidBattalion(n->battalion);
+    n->platoon = getPlatoon();
+    getCompany(n->company);
+    n->presents = 0; n->absents = 0;
+    strcpy(n->lastLog, "NOT MARKED"); // Default status
+    n->next = head;
+    head = n;
+    sortRoster();
+    printf("\n[SUCCESS] Cadet Registered Successfully.\n");
+}
+
+void deleteCadet() {
+    char id[7];
+    Cadet *temp = head, *prev = NULL;
+    getValidID(id);
+    while(temp && strcmp(temp->id, id) != 0) {
+        prev = temp;
+        temp = temp->next;
+    }
+    if(!temp) { 
+        printf("[NOT FOUND] Cadet not found.\n"); 
+        return; 
+    }
+    if(!prev) head = temp->next;
+    else prev->next = temp->next;
+    free(temp); 
+    printf("[SUCCESS] Cadet record has been permanently deleted.\n");
+}
+
+void editCadet() {
+    char id[7];
+    Cadet* temp = head;
+    int choice;
+    getValidID(id);
+    while(temp && strcmp(temp->id, id) != 0) temp = temp->next;
+    if(!temp) { 
+        printf("[NOT FOUND] Cadet not found.\n"); 
+        return; 
+    }
+    printf("\nEditing: %s, %s\n", temp->lName, temp->fName);
+    printf("[1] Rank\n[2] Platoon\n[3] Company\n[0] Cancel\nChoice: ");
+    if(scanf("%d", &choice) != 1) { clearBuffer(); return; }
+    switch(choice) {
+        case 1: printf("New Rank: "); scanf(" %[^\n]", temp->rank); break;
+        case 2: temp->platoon = getPlatoon(); break;
+        case 3: getCompany(temp->company); break;
+        default: printf("[CANCELLED]\n"); return;
+    }
+    printf("[SUCCESS] Cadet info updated.\n");
+}
+
+void viewBattalion(char battalion[]) {
+    char* comps[] = {"ALPHA", "BRAVO"};
+    int i;
+    for (i = 0; i < 2; i++) {
+        int count = 0;
+        Cadet* temp = head;
+        printf("\n==================== %s - %s COMPANY ====================\n", battalion, comps[i]);
+        printf("------------------------------------------------------------------------------------\n");
+        printf("| ID     | NAME                                   | RANK      | PLT | COMPANY |\n");
+        printf("------------------------------------------------------------------------------------\n");
+        while(temp) {
+            if(strcmp(temp->battalion, battalion) == 0 && strcmp(temp->company, comps[i]) == 0) {
+                char fullName[120];
+                sprintf(fullName, "%s, %s %s", temp->lName, temp->fName, temp->mName);
+                printf("| %-6s | %-38s | %-9s | %-3d | %-7s |\n", temp->id, fullName, temp->rank, temp->platoon, temp->company);
+                count++;
+            }
+            temp = temp->next;
+        }
+        if(count == 0) printf("| NO %s CADET FOUND                                                               |\n", comps[i]);
+        printf("------------------------------------------------------------------------------------\n");
+    }
+}
+
+void attendance() {
+    char id[7];
+    Cadet *temp = head, *prev = NULL;
+    int found = 0, choice;
+
+    getValidID(id);
+    while(temp) {
+        if(strcmp(temp->id, id) == 0) { found = 1; break; }
+        prev = temp; 
+        temp = temp->next;
+    }
+
+    if(!found) { 
+        printf("[NOT FOUND] Cadet not found.\n"); 
+        return; 
+    }
+
+    // ---CHECK IF ATTENDANCE HAS ALREADY BEEN RECORDED ---
+    if(strcmp(temp->lastLog, "PRESENT") == 0 || strcmp(temp->lastLog, "ABSENT") == 0) {
+        printf("\n[WARNING] Cadet %s is ALREADY MARKED as %s for this session.\n", temp->lName, temp->lastLog);
+        return;
+    }
+
+    while(1) {
+        printf("\nMarking Attendance for: %s, %s", temp->lName, temp->fName);
+        printf("\n[1] Present\n[2] Absent\nChoice: ");
+        if (scanf("%d", &choice) != 1) {
+            printf("[INVALID] Enter a number (1 or 2).\n");
+            clearBuffer();
+            continue;
+        }
+
+        if (choice == 1) {
+            temp->presents++;
+            strcpy(temp->lastLog, "PRESENT");
+            printf("[LOGGED] Marked as Present.\n");
+            break; 
+        } 
+        else if (choice == 2) {
+            temp->absents++;
+            strcpy(temp->lastLog, "ABSENT");
+            printf("[LOGGED] Marked as Absent.\n");
+
+            if(temp->absents >= 3) {
+                Dropped* d = (Dropped*)malloc(sizeof(Dropped));
+                strcpy(d->id, temp->id);
+                sprintf(d->fullName, "%s, %s", temp->lName, temp->fName);
+                d->next = trashStack;
+                trashStack = d;
+
+                if(!prev) head = temp->next;
+                else prev->next = temp->next;
+
+                free(temp); 
+                printf("\n[AUTO DROP] Cadet dropped due to 3 absents. Detailed records deleted.\n");
+            }
+            break; 
+        } 
+        else {
+            printf("[INVALID] Choice %d is not recognized. Use 1 or 2.\n", choice);
+        }
+    }
+}
+
+void stats() {
+    int count = 0;
+    Cadet* temp = head;
+    while(temp) { count++; temp = temp->next; }
+    printf("\n--- SYSTEM STATISTICS ---\n");
+    printf("Total Active Cadets: %d\n", count);
+}
+
+void viewTrash() {
+    Dropped* temp = trashStack;
+    printf("\n--- DROP LIST (History of Dropped Cadets) ---\n");
+    if(!temp) printf("Empty list.\n");
+    while(temp) {
+        printf("ID: %-6s | Name: %-30s\n", temp->id, temp->fullName);
+        temp = temp->next;
+    }
+}
+
+void report() {
+    Cadet* temp = head;
+    printf("\n============================= GENERAL ATTENDANCE REPORT ============================\n");
+    printf("------------------------------------------------------------------------------------\n");
+    printf("| ID     | NAME                           | BATTALION | COMP  | P | A | LAST    |\n");
+    printf("------------------------------------------------------------------------------------\n");
+    if (!temp) printf("|                          NO REGISTERED CADETS FOUND                              |\n");
+    while(temp) {
+        char fullName[120];
+        sprintf(fullName, "%s, %s %s", temp->lName, temp->fName, temp->mName);
+        printf("| %-6s | %-30s | %-9s | %-5s | %-d | %-d | %-7s |\n",
+               temp->id, fullName, temp->battalion, temp->company,
+               temp->presents, temp->absents, temp->lastLog);
+        temp = temp->next;
+    }
+    printf("------------------------------------------------------------------------------------\n");
+}
+
+int main() {
+    int choice;
+    while(1) {
+        printf("\n======================================\n");
+        printf("      CBSUA ROTC MANAGEMENT SYSTEM\n");
+        printf("======================================\n");
+        printf(" [1] Registration      [5] Statistics\n");
+        printf(" [2] Edit Cadet        [6] Attendance\n");
+        printf(" [3] Delete Cadet      [7] View Report\n");
+        printf(" [4] View Battalion    [8] Drop List\n");
+        printf(" [0] Exit\n--------------------------------------\nChoice: ");
+
+        if (scanf("%d", &choice) != 1) {
+            printf("[INVALID] Enter a number.\n");
+            clearBuffer();
+            continue;
+        }
+
+        switch(choice) {
+            case 1: registerCadet(); break;
+            case 2: editCadet(); break;
+            case 3: deleteCadet(); break;
+            case 4: {
+                char batt[50];
+                getValidBattalion(batt);
+                viewBattalion(batt);
+                break;
+            }
+            case 5: stats(); break;
+            case 6: attendance(); break;
+            case 7: report(); break;
+            case 8: viewTrash(); break;
+            case 0: exit(0);
+            default: printf("[INVALID]\n");
+        }
+    }
+    return 0;
+}
